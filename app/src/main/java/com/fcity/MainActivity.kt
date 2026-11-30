@@ -51,7 +51,7 @@ class MainActivity : Activity() {
 
     private fun rounded(color: Int) = GradientDrawable().apply {
         setColor(color)
-        cornerRadius = dp(14).toFloat()
+        setCornerRadius(dp(14).toFloat())
     }
 
     private fun text(size: Float, color: Int = Color.WHITE) = TextView(this).apply {
@@ -136,6 +136,17 @@ class MainActivity : Activity() {
         bottom.addView(HorizontalScrollView(this).apply { addView(tools) })
         root.addView(bottom, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
 
+        val cameraButtons = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listOf<Pair<String, () -> Unit>>(
+            "⟲" to { map.rotate(-45f) },
+            "⟳" to { map.rotate(45f) },
+            "▲" to { map.tilt(10f) },
+            "▼" to { map.tilt(-10f) },
+        ).forEach { (label, action) ->
+            cameraButtons.addView(button(label, action).apply { textSize = 18f }, spaced(dp(56)))
+        }
+        root.addView(cameraButtons, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL))
+
         // Отступы под системные панели (edge-to-edge на Android 15+)
         root.setOnApplyWindowInsetsListener { _, insets ->
             @Suppress("DEPRECATION")
@@ -145,6 +156,7 @@ class MainActivity : Activity() {
                     insets.systemWindowInsetLeft, 0, insets.systemWindowInsetRight, insets.systemWindowInsetBottom,
                 )
             }
+            (cameraButtons.layoutParams as FrameLayout.LayoutParams).rightMargin = insets.systemWindowInsetRight
             bottom.requestLayout()
             insets
         }
@@ -158,6 +170,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        map.onResume()
         running = true
         handler.removeCallbacks(loop)
         handler.postDelayed(loop, 900)
@@ -165,6 +178,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        map.onPause()
         running = false
         handler.removeCallbacks(loop)
         save()
@@ -178,8 +192,8 @@ class MainActivity : Activity() {
         map.tool = tool
         toolButtons.forEach { (t, b) -> b.background = rounded(if (t == tool) SELECTED else BUTTON) }
         hint.text = when (tool) {
-            Tool.Look -> "Двигайте карту пальцем, щипок — масштаб, тап — информация"
-            Tool.Bulldoze -> "Снос: ${City.BULLDOZE_COST} ₽ · карту двигать двумя пальцами"
+            Tool.Look -> "Палец — двигать, два пальца — масштаб и поворот, тап — инфо"
+            Tool.Bulldoze -> "Снос: ${City.BULLDOZE_COST} ₽ · ведите пальцем · два пальца — камера"
             is Tool.Build -> {
                 val k = tool.kind
                 val lock = if (k.unlock > city.cityLevel) " · 🔒 с уровня ${k.unlock}" else ""
@@ -190,7 +204,8 @@ class MainActivity : Activity() {
                     k.radius > 0 -> " · радиус ${k.radius}"
                     else -> ""
                 }
-                "${k.title}: ${k.cost} ₽$up$extra$lock · два пальца — карта"
+                "${k.title}: ${k.cost} ₽$up$extra$lock · " +
+                    if (k == Kind.ROAD || k.isZone) "ведите пальцем" else "наведите и отпустите"
             }
         }
     }
@@ -259,7 +274,7 @@ class MainActivity : Activity() {
             city.events.clear()
         }
         if (city.day % City.DAYS_PER_MONTH == 0 && city.day > 0) save()
-        map.invalidate()
+        map.sync()
     }
 
     private fun taxDialog() {
@@ -312,6 +327,8 @@ class MainActivity : Activity() {
                     "2. Поставьте электростанцию.\n" +
                     "3. Разметьте жильё, торговлю и заводы не дальше 2 клеток от дороги.\n" +
                     "4. Постройте водокачку у реки — без воды дома не растут выше 1 уровня.\n\n" +
+                    "Камера: два пальца двигают, приближают и вращают карту, кнопки ▲▼ меняют наклон.\n" +
+                    "Дороги и зоны рисуются пальцем. Здание: держите палец, выберите место по зелёному силуэту и отпустите.\n\n" +
                     "Следите за спросом (Ж/Т/З) и счастьем. Заводы и электростанции загрязняют округу — " +
                     "держите жильё подальше. Выполняйте задания и повышайте уровень города, чтобы открыть новые здания.",
             )

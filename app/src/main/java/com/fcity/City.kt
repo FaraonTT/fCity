@@ -109,8 +109,8 @@ class City(val seed: Long, val size: Int = SIZE) {
         return c
     }
 
-    /** null — успех, иначе причина отказа. */
-    fun place(x: Int, y: Int, k: Kind): String? {
+    /** Можно ли строить: null — да, иначе причина отказа. Город не меняется. */
+    fun check(x: Int, y: Int, k: Kind): String? {
         if (!inside(x, y) || k == Kind.EMPTY) return "Вне карты"
         val i = idx(x, y)
         if (kind[i] != Kind.EMPTY) return "Клетка занята"
@@ -119,7 +119,14 @@ class City(val seed: Long, val size: Int = SIZE) {
         if (k == Kind.PUMP && !nearWater(x, y)) return "Водокачку ставят у реки"
         val c = costOf(x, y, k)
         if (money < c) return "Не хватает денег: нужно $c ₽"
-        money -= c
+        return null
+    }
+
+    /** null — успех, иначе причина отказа. */
+    fun place(x: Int, y: Int, k: Kind): String? {
+        check(x, y, k)?.let { return it }
+        val i = idx(x, y)
+        money -= costOf(x, y, k)
         if (terrain[i] == Terrain.FOREST) terrain[i] = Terrain.GRASS
         kind[i] = k
         level[i] = 0
