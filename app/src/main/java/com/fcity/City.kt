@@ -24,6 +24,10 @@ enum class Kind(val title: String, val cost: Int, val upkeep: Int, val unlock: I
     val isZone get() = this == RES || this == COM || this == IND
 }
 
+enum class EventType { INFO, FIRE, EXTINGUISHED, LEVEL, QUEST, BUDGET }
+
+class GameEvent(val type: EventType, val text: String)
+
 class Quest(val text: String, val reward: Int, val done: (City) -> Boolean)
 
 class City(val seed: Long, val size: Int = SIZE) {
@@ -54,7 +58,7 @@ class City(val seed: Long, val size: Int = SIZE) {
     var lastBalance = 0; private set
 
     /** Сообщения для игрока, UI забирает и очищает. */
-    val events = ArrayList<String>()
+    val events = ArrayList<GameEvent>()
     private var rnd = Random(seed)
 
     init {
@@ -281,7 +285,7 @@ class City(val seed: Long, val size: Int = SIZE) {
         val targets = kind.indices.filter { kind[it].isZone && level[it] > 0 && fire[it] == 0 }
         if (targets.isEmpty()) return false
         fire[targets.random(rnd)] = 1
-        events.add("🔥 В городе пожар!")
+        events.add(GameEvent(EventType.FIRE, "В городе пожар!"))
         return true
     }
 
@@ -293,7 +297,7 @@ class City(val seed: Long, val size: Int = SIZE) {
             val y = i / size
             fire[i]++
             if (covered(x, y, Kind.FIRE)) {
-                if (fire[i] > 3) { fire[i] = 0; events.add("🚒 Пожарные потушили огонь") }
+                if (fire[i] > 3) { fire[i] = 0; events.add(GameEvent(EventType.EXTINGUISHED, "Пожарные потушили огонь")) }
                 continue
             }
             if (rnd.nextFloat() < 0.05f) {
@@ -303,7 +307,7 @@ class City(val seed: Long, val size: Int = SIZE) {
                     if (kind[n].isZone && level[n] > 0 && fire[n] == 0) { spread.add(n); break }
                 }
             }
-            if (fire[i] > 12) { clear(i); events.add("💥 Здание сгорело дотла") }
+            if (fire[i] > 12) { clear(i); events.add(GameEvent(EventType.FIRE, "Здание сгорело дотла")) }
         }
         for (i in spread) if (kind[i] != Kind.EMPTY) fire[i] = 1
     }
@@ -314,7 +318,7 @@ class City(val seed: Long, val size: Int = SIZE) {
     private fun budget() {
         lastBalance = income() - expenses()
         money += lastBalance
-        events.add("Итоги месяца: ${if (lastBalance >= 0) "+" else ""}$lastBalance ₽")
+        events.add(GameEvent(EventType.BUDGET, "Итоги месяца: ${if (lastBalance >= 0) "+" else ""}$lastBalance ₽"))
     }
 
     private fun progress() {
@@ -322,13 +326,13 @@ class City(val seed: Long, val size: Int = SIZE) {
             cityLevel++
             val bonus = cityLevel * 1500
             money += bonus
-            events.add("⭐ Уровень города $cityLevel! Бонус $bonus ₽")
+            events.add(GameEvent(EventType.LEVEL, "Уровень города $cityLevel! Бонус $bonus ₽"))
         }
         val q = QUESTS.getOrNull(quest) ?: return
         if (q.done(this)) {
             money += q.reward
             quest++
-            events.add("✅ Задание выполнено: +${q.reward} ₽")
+            events.add(GameEvent(EventType.QUEST, "Задание выполнено: +${q.reward} ₽"))
         }
     }
 
